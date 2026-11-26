@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquid Glass Digitaluhr</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* Subtiles Punktraster im Hintergrund */
+        .bg-dot-pattern {
+            background-image: radial-gradient(rgba(113, 113, 122, 0.22) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .dark .bg-dot-pattern {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+        }
+
+        /* Sekunden-Tick Mikro-Zoom */
+        @keyframes secondTick {
+            0% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        .animate-tick {
+            animation: secondTick 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Sanftes Pulsieren für die Doppelpunkte */
+        @keyframes colonPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.25; }
+        }
+        .animate-colon {
+            animation: colonPulse 1s infinite ease-in-out;
+        }
+
+        /* Liquid Glass Effekte: Fließende Hintergrund-Blobs */
+        @keyframes blobFloat1 {
+            0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
+            50% { transform: translate(40px, -30px) scale(1.1) rotate(25deg); border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; }
+        }
+        @keyframes blobFloat2 {
+            0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%; }
+            50% { transform: translate(-45px, 35px) scale(1.15) rotate(-20deg); border-radius: 70% 30% 50% 50% / 30% 30% 70% 70%; }
+        }
+        .liquid-blob-1 { animation: blobFloat1 12s infinite ease-in-out; }
+        .liquid-blob-2 { animation: blobFloat2 15s infinite ease-in-out; }
+
+        /* Echtes Liquid-Glass-Material mit mehrschichtigen Glanzkanten */
+        .liquid-glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0.35) 100%);
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow: 
+                0 25px 50px -12px rgba(0, 0, 0, 0.12),
+                inset 0 1px 1px rgba(255, 255, 255, 0.9),
+                inset 0 -2px 6px rgba(255, 255, 255, 0.3);
+        }
+        .dark .liquid-glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0.05) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 
+                0 30px 60px -15px rgba(0, 0, 0, 0.7),
+                inset 0 1px 1px rgba(255, 255, 255, 0.28),
+                inset 0 -2px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Wasserwellen-Ripple beim Klicken */
+        @keyframes rippleExpand {
+            0% { transform: scale(0); opacity: 0.7; }
+            100% { transform: scale(4); opacity: 0; }
+        }
+        .glass-ripple {
+            position: absolute;
+            border-radius: 9999px;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0) 70%);
+            animation: rippleExpand 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen flex flex-col justify-between items-center p-4 sm:p-6 transition-colors duration-500 selection:bg-indigo-500 selection:text-white overflow-x-hidden relative bg-dot-pattern">
+
+    <!-- Fließende Liquid-Glass Licht-Orbs im Hintergrund -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0 flex items-center justify-center">
+        <div id="orb-1" class="liquid-blob-1 w-72 h-72 sm:w-96 sm:h-96 bg-indigo-500/30 dark:bg-indigo-500/25 blur-3xl -translate-x-24 -translate-y-16 transition-colors duration-700"></div>
+        <div id="orb-2" class="liquid-blob-2 w-80 h-80 sm:w-[28rem] sm:h-[28rem] bg-purple-500/25 dark:bg-cyan-500/20 blur-3xl translate-x-24 translate-y-20 transition-colors duration-700"></div>
+    </div>
+
+    <!-- Interaktiver Maus-Spotlight-Effekt im Hintergrund -->
+    <div id="mouse-spotlight" class="pointer-events-none fixed inset-0 z-0 transition-opacity duration-300 opacity-0 sm:opacity-100" style="background: radial-gradient(600px circle at 50% 50%, rgba(99, 102, 241, 0.08), transparent 40%);"></div>
+
+    <!-- Oberer Bereich: Kopfzeile mit Status, Farb-Wähler & Theme-Switch -->
+    <header class="w-full max-w-4xl flex justify-between items-center z-10">
+        <div class="flex items-center space-x-2.5 liquid-glass px-3.5 py-2 rounded-2xl">
+            <!-- Pulsierender Live-Indikator -->
+            <span class="relative flex h-2.5 w-2.5">
+                <span id="live-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                <span id="live-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-500"></span>
+            </span>
+            <span class="text-xs font-medium tracking-widest uppercase text-zinc-700 dark:text-zinc-200">Liquid Clock</span>
+        </div>
+
+        <!-- Rechte Steuerung: Akzentfarben, 12/24h Toggle & Dark/Light Mode -->
+        <div class="flex items-center space-x-2 sm:space-x-3">
+            <!-- Akzentfarben-Umschalter -->
+            <div class="flex items-center space-x-1.5 liquid-glass p-1.5 rounded-2xl" title="Akzentfarbe wählen">
+                <button data-theme="indigo" class="accent-btn w-5 h-5 rounded-full bg-indigo-500 ring-2 ring-offset-2 ring-offset-zinc-50 dark:ring-offset-zinc-950 ring-indigo-500 transition-transform hover:scale-110" aria-label="Indigo"></button>
+                <button data-theme="emerald" class="accent-btn w-5 h-5 rounded-full bg-emerald-500 opacity-60 hover:opacity-100 transition-all hover:scale-110" aria-label="Smaragd"></button>
+                <button data-theme="rose" class="accent-btn w-5 h-5 rounded-full bg-rose-500 opacity-60 hover:opacity-100 transition-all hover:scale-110" aria-label="Rose"></button>
+                <button data-theme="amber" class="accent-btn w-5 h-5 rounded-full bg-amber-500 opacity-60 hover:opacity-100 transition-all hover:scale-110" aria-label="Amber"></button>
+            </div>
+
+            <!-- 12h / 24h Format-Umschalter -->
+            <button id="format-toggle" class="px-3 py-2.5 rounded-2xl text-xs font-mono font-medium liquid-glass hover:scale-105 text-zinc-800 dark:text-zinc-200 transition-all duration-300 active:scale-95" title="Zeitformat wechseln">
+                24H
+            </button>
+
+            <!-- Button zum Wechseln zwischen Hell- und Dunkelmodus -->
+            <button id="theme-toggle" aria-label="Farbschema wechseln" class="p-2.5 rounded-2xl liquid-glass hover:scale-105 text-zinc-800 dark:text-zinc-200 transition-all duration-300 active:scale-95">
+                <!-- Sonne (sichtbar im Dark Mode) -->
+                <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                </svg>
+                <!-- Mond (sichtbar im Light Mode) -->
+                <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Hauptbereich: Zentrierte Uhrzeit-Anzeige mit 3D-Tilt & Liquid Glass -->
+    <main class="relative flex flex-col items-center justify-center w-full max-w-4xl my-auto z-10 [perspective:1200px] py-4">
+        
+        <!-- Dekorativer Lichtschein im Hintergrund -->
+        <div id="ambient-glow" class="absolute -inset-6 bg-indigo-500/15 dark:bg-indigo-500/20 blur-3xl rounded-full pointer-events-none transition-colors duration-700"></div>
+
+        <!-- Uhr-Container im Liquid-Glass-Look (klickbar für Ripple & Kopieren) -->
+        <div id="clock-card" title="Klicken, um aktuelle Uhrzeit zu kopieren" class="group cursor-pointer relative overflow-hidden w-full max-w-2xl liquid-glass rounded-[2.25rem] p-6 sm:p-11 md:p-12 flex flex-col items-center transition-transform duration-200 ease-out">
+            
+            <!-- Subtiler diagonaler Glas-Glanzstreifen -->
+            <div class="pointer-events-none absolute -top-24 -left-24 w-96 h-96 bg-gradient-to-br from-white/40 via-white/5 to-transparent dark:from-white/15 dark:via-transparent dark:to-transparent rounded-full blur-xl"></div>
+
+            <!-- Obere Info-Zeile: Datum & Kalenderwoche -->
+            <div class="flex items-center space-x-3 mb-4 sm:mb-6 z-10">
+                <span id="date-display" class="text-sm sm:text-base md:text-lg font-medium tracking-wide text-zinc-700 dark:text-zinc-200">
+                    Lade Datum...
+                </span>
+                <span class="text-zinc-400 dark:text-zinc-600">•</span>
+                <span id="week-display" class="text-xs sm:text-sm font-mono px-2.5 py-0.5 rounded-xl bg-white/50 dark:bg-white/10 border border-white/40 dark:border-white/10 text-zinc-600 dark:text-zinc-300">
+                    KW --
+                </span>
+            </div>
+
+            <!-- Digitale Uhrzeit (Stunden : Minuten : Sekunden) -->
+            <div class="relative flex items-baseline justify-center font-mono select-none tabular-nums z-10">
+                <!-- AM/PM Indikator (nur im 12h Modus sichtbar) -->
+                <span id="ampm-badge" class="hidden absolute -top-4 left-0 text-xs font-semibold tracking-widest uppercase text-indigo-500 dark:text-indigo-400">AM</span>
+
+                <!-- Stunden -->
+                <span id="hours" class="text-6xl sm:text-8xl md:text-9xl font-light tracking-tight text-zinc-900 dark:text-white transition-colors drop-shadow-sm">00</span>
+                
+                <!-- Doppelpunkt -->
+                <span class="animate-colon text-5xl sm:text-7xl md:text-8xl font-extralight text-zinc-400 dark:text-zinc-500 mx-1 sm:mx-2 -translate-y-1 sm:-translate-y-2">:</span>
+                
+                <!-- Minuten -->
+                <span id="minutes" class="text-6xl sm:text-8xl md:text-9xl font-light tracking-tight text-zinc-900 dark:text-white transition-colors drop-shadow-sm">00</span>
+                
+                <!-- Doppelpunkt -->
+                <span class="animate-colon text-5xl sm:text-7xl md:text-8xl font-extralight text-zinc-400 dark:text-zinc-500 mx-1 sm:mx-2 -translate-y-1 sm:-translate-y-2">:</span>
+                
+                <!-- Sekunden (mit Tick-Animation & Akzentfarbe) -->
+                <div class="flex flex-col items-start">
+                    <span id="seconds" class="inline-block text-5xl sm:text-7xl md:text-8xl font-normal tracking-tight text-indigo-600 dark:text-indigo-400 transition-colors drop-shadow-sm">00</span>
+                </div>
+            </div>
+
+            <!-- 60-Sekunden-Punktmatrix (visualisiert jede einzelne Sekunde der Minute) -->
+            <div id="seconds-dots" class="grid sm:flex sm:flex-wrap justify-center gap-1 sm:gap-1.5 w-full max-w-lg mt-7 sm:mt-9 px-2 z-10" style="grid-template-columns: repeat(30, minmax(0, 1fr));">
+                <!-- 60 Punkte werden per JS generiert -->
+            </div>
+
+            <!-- Subtiler Kopier-Hinweis bei Hover / Feedback bei Klick -->
+            <div id="copy-feedback" class="mt-5 text-xs font-medium text-zinc-500 dark:text-zinc-400 opacity-75 group-hover:opacity-100 transition-opacity flex items-center space-x-1.5 z-10">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                </svg>
+                <span id="copy-text">Klicken zum Kopieren</span>
+            </div>
+
+        </div>
+
+        <!-- Mini-Spielchen Dock (Liquid Glass Pills direkt unter der Uhr) -->
+        <div class="w-full max-w-2xl mt-4 z-10 flex flex-col items-center">
+            <!-- Spiel-Auswahl Leiste -->
+            <div class="flex flex-wrap justify-center gap-2 p-1.5 rounded-2xl liquid-glass">
+                <button data-game="none" class="game-tab active-tab px-3 py-1.5 rounded-xl text-xs font-medium bg-white/70 dark:bg-white/15 text-zinc-900 dark:text-white shadow-sm transition-all">
+                    ✨ Clean
+                </button>
+                <button data-game="sniper" class="game-tab px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10 transition-all">
+                    🎯 Sekunden-Sniper
+                </button>
+                <button data-game="blind" class="game-tab px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10 transition-all">
+                    ⏱️ 5-Sekunden-Gefühl
+                </button>
+                <button data-game="reflex" class="game-tab px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10 transition-all">
+                    ⚡ Liquid-Reflex
+                </button>
+            </div>
+
+            <!-- Ausklappbarer Spiel-Bereich im Liquid-Glass-Design -->
+            <div id="game-panel" class="hidden w-full mt-3 liquid-glass rounded-3xl p-5 transition-all duration-300 text-center relative overflow-hidden">
+                
+                <!-- Spiel 1: Sekunden-Sniper (Triff exakt die .000 Millisekunde) -->
+                <div id="game-sniper" class="game-view hidden flex-col items-center space-y-3">
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300">Klicke exakt beim <strong>Sekundenwechsel (.000)</strong> auf den Button!</p>
+                    <div class="flex items-center space-x-4">
+                        <button id="sniper-btn" class="px-6 py-2.5 rounded-2xl font-semibold text-sm bg-indigo-500 hover:bg-indigo-600 text-white shadow-lg shadow-indigo-500/30 active:scale-95 transition-all">
+                            JETZT TREFFEN!
+                        </button>
+                        <div class="text-left font-mono text-xs">
+                            <div id="sniper-result" class="font-semibold text-zinc-800 dark:text-zinc-100">Abweichung: -- ms</div>
+                            <div id="sniper-best" class="text-zinc-500 dark:text-zinc-400">Rekord: -- ms</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Spiel 2: 5-Sekunden-Gefühl (Blind zählen) -->
+                <div id="game-blind" class="game-view hidden flex-col items-center space-y-3">
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300">Starte den Timer und stoppe ihn blind nach genau <strong>5.00 Sekunden</strong>!</p>
+                    <div class="flex items-center space-x-4">
+                        <button id="blind-btn" class="px-6 py-2.5 rounded-2xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-500/30 active:scale-95 transition-all">
+                            Timer starten
+                        </button>
+                        <div id="blind-status" class="font-mono text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                            Bereit?
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Spiel 3: Liquid-Reflex (Reaktionstest auf Farbwechsel) -->
+                <div id="game-reflex" class="game-view hidden flex-col items-center space-y-3">
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300">Warte, bis die Fläche <strong>Grün</strong> wird, und klicke so schnell wie möglich!</p>
+                    <button id="reflex-pad" class="w-full max-w-md py-4 rounded-2xl font-semibold text-sm bg-white/50 dark:bg-white/10 border border-white/40 dark:border-white/10 text-zinc-800 dark:text-zinc-100 transition-colors select-none active:scale-[0.99]">
+                        Hier klicken zum Starten
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Unterer Bereich: Zeitzone & Tagesfortschritt -->
+    <footer class="w-full max-w-2xl flex flex-col sm:flex-row justify-between items-center gap-2 z-10 text-xs font-medium tracking-wider uppercase text-zinc-500 dark:text-zinc-400 mt-2">
+        <p id="timezone-display">Lokale Zeit</p>
+        <p id="day-progress-display" class="font-mono">Tagesfortschritt: 0%</p>
+    </footer>
+
+    <!-- JavaScript für Echtzeit-Logik, Liquid Effects und Mini-Spiele -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM-Elemente
+            const hoursEl = document.getElementById('hours');
+            const minutesEl = document.getElementById('minutes');
+            const secondsEl = document.getElementById('seconds');
+            const ampmBadge = document.getElementById('ampm-badge');
+            const dateEl = document.getElementById('date-display');
+            const weekEl = document.getElementById('week-display');
+            const timezoneEl = document.getElementById('timezone-display');
+            const dayProgressEl = document.getElementById('day-progress-display');
+            const dotsContainer = document.getElementById('seconds-dots');
+            const clockCard = document.getElementById('clock-card');
+            const copyText = document.getElementById('copy-text');
+            const spotlight = document.getElementById('mouse-spotlight');
+            const ambientGlow = document.getElementById('ambient-glow');
+            const orb1 = document.getElementById('orb-1');
+            const orb2 = document.getElementById('orb-2');
+            const livePing = document.getElementById('live-ping');
+            const liveDot = document.getElementById('live-dot');
+            
+            const themeToggleBtn = document.getElementById('theme-toggle');
+            const formatToggleBtn = document.getElementById('format-toggle');
+            const accentBtns = document.querySelectorAll('.accent-btn');
+            const htmlEl = document.documentElement;
+
+            let is24Hour = true;
+            let lastSecond = -1;
+            let currentAccent = 'indigo';
+
+            // Farbpaletten-Konfiguration für Akzentfarben & Liquid Orbs
+            const themes = {
+                indigo: {
+                    text: ['text-indigo-600', 'dark:text-indigo-400'],
+                    bg: ['bg-indigo-500', 'dark:bg-indigo-400'],
+                    glow: ['bg-indigo-500/15', 'dark:bg-indigo-500/20'],
+                    orb1: ['bg-indigo-500/30', 'dark:bg-indigo-500/25'],
+                    orb2: ['bg-purple-500/25', 'dark:bg-cyan-500/20'],
+                    dot: 'bg-indigo-500',
+                    ping: 'bg-indigo-400',
+                    rgba: 'rgba(99, 102, 241, 0.12)'
+                },
+                emerald: {
+                    text: ['text-emerald-600', 'dark:text-emerald-400'],
+                    bg: ['bg-emerald-500', 'dark:bg-emerald-400'],
+                    glow: ['bg-emerald-500/15', 'dark:bg-emerald-500/20'],
+                    orb1: ['bg-emerald-500/30', 'dark:bg-emerald-500/25'],
+                    orb2: ['bg-teal-500/25', 'dark:bg-lime-500/20'],
+                    dot: 'bg-emerald-500',
+                    ping: 'bg-emerald-400',
+                    rgba: 'rgba(16, 185, 129, 0.12)'
+                },
+                rose: {
+                    text: ['text-rose-600', 'dark:text-rose-400'],
+                    bg: ['bg-rose-500', 'dark:bg-rose-400'],
+                    glow: ['bg-rose-500/15', 'dark:bg-rose-500/20'],
+                    orb1: ['bg-rose-500/30', 'dark:bg-rose-500/25'],
+                    orb2: ['bg-orange-500/25', 'dark:bg-pink-500/20'],
+                    dot: 'bg-rose-500',
+                    ping: 'bg-rose-400',
+                    rgba: 'rgba(244, 63, 94, 0.12)'
+                },
+                amber: {
+                    text: ['text-amber-600', 'dark:text-amber-400'],
+                    bg: ['bg-amber-500', 'dark:bg-amber-400'],
+                    glow: ['bg-amber-500/15', 'dark:bg-amber-500/20'],
+                    orb1: ['bg-amber-500/30', 'dark:bg-amber-500/25'],
+                    orb2: ['bg-yellow-500/25', 'dark:bg-orange-500/20'],
+                    dot: 'bg-amber-500',
+                    ping: 'bg-amber-400',
+                    rgba: 'rgba(245, 158, 11, 0.12)'
+                }
+            };
+
+            // 60 Punkte für die Sekunden-Matrix erzeugen
+            const dotElements = [];
+            for (let i = 0; i < 60; i++) {
+                const dot = document.createElement('span');
+                dot.className = 'h-1.5 w-1.5 rounded-full bg-zinc-400/30 dark:bg-white/15 transition-all duration-300';
+                dotsContainer.appendChild(dot);
+                dotElements.push(dot);
+            }
+
+            const padZero = (num) => String(num).padStart(2, '0');
+
+            // Kalenderwoche (ISO 8601) berechnen
+            function getISOWeek(date) {
+                const tempDate = new Date(date.getTime());
+                tempDate.setHours(0, 0, 0, 0);
+                tempDate.setDate(tempDate.getDate() + 3 - (tempDate.getDay() + 6) % 7);
+                const week1 = new Date(tempDate.getFullYear(), 0, 4);
+                return 1 + Math.round(((tempDate.getTime() - week1.getTime()) / 86400000 - 3 + (week1.getDay() + 6) % 7) / 7);
+            }
+
+            // Zeitzone anzeigen
+            try {
+                const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                timezoneEl.textContent = `Zeitzone • ${timeZone.replace('_', ' ')}`;
+            } catch (e) {
+                timezoneEl.textContent = 'Lokale Systemzeit';
+            }
+
+            // Akzentfarbe & Liquid-Orbs anwenden
+            function applyAccentTheme(themeKey) {
+                const oldTheme = themes[currentAccent];
+                const newTheme = themes[themeKey];
+
+                secondsEl.classList.remove(...oldTheme.text);
+                secondsEl.classList.add(...newTheme.text);
+                ampmBadge.classList.remove(...oldTheme.text);
+                ampmBadge.classList.add(...newTheme.text);
+
+                ambientGlow.classList.remove(...oldTheme.glow);
+                ambientGlow.classList.add(...newTheme.glow);
+                orb1.classList.remove(...oldTheme.orb1);
+                orb1.classList.add(...newTheme.orb1);
+                orb2.classList.remove(...oldTheme.orb2);
+                orb2.classList.add(...newTheme.orb2);
+
+                liveDot.classList.remove(oldTheme.dot);
+                liveDot.classList.add(newTheme.dot);
+                livePing.classList.remove(oldTheme.ping);
+                livePing.classList.add(newTheme.ping);
+
+                currentAccent = themeKey;
+                updateDots(new Date().getSeconds());
+            }
+
+            // 60-Sekunden-Punkte aktualisieren
+            function updateDots(currentSec) {
+                const activeClasses = themes[currentAccent].bg;
+                const inactiveClasses = ['bg-zinc-400/30', 'dark:bg-white/15'];
+
+                dotElements.forEach((dot, idx) => {
+                    Object.values(themes).forEach(t => dot.classList.remove(...t.bg));
+                    dot.classList.remove(...inactiveClasses, 'scale-125');
+
+                    if (idx <= currentSec) {
+                        dot.classList.add(...activeClasses);
+                        if (idx === currentSec) {
+                            dot.classList.add('scale-125');
+                        }
+                    } else {
+                        dot.classList.add(...inactiveClasses);
+                    }
+                });
+            }
+
+            // Haupt-Update-Schleife
+            function updateClock() {
+                const now = new Date();
+                let rawHours = now.getHours();
+                const rawMinutes = now.getMinutes();
+                const rawSeconds = now.getSeconds();
+
+                if (!is24Hour) {
+                    const ampm = rawHours >= 12 ? 'PM' : 'AM';
+                    ampmBadge.textContent = ampm;
+                    ampmBadge.classList.remove('hidden');
+                    rawHours = rawHours % 12 || 12;
+                } else {
+                    ampmBadge.classList.add('hidden');
+                }
+
+                const hours = padZero(rawHours);
+                const minutes = padZero(rawMinutes);
+                const seconds = padZero(rawSeconds);
+
+                if (hoursEl.textContent !== hours) hoursEl.textContent = hours;
+                if (minutesEl.textContent !== minutes) minutesEl.textContent = minutes;
+
+                if (rawSeconds !== lastSecond) {
+                    lastSecond = rawSeconds;
+                    secondsEl.textContent = seconds;
+                    
+                    secondsEl.classList.remove('animate-tick');
+                    void secondsEl.offsetWidth;
+                    secondsEl.classList.add('animate-tick');
+
+                    updateDots(rawSeconds);
+
+                    const secondsPassedToday = (now.getHours() * 3600) + (rawMinutes * 60) + rawSeconds;
+                    const dayPercent = ((secondsPassedToday / 86400) * 100).toFixed(1);
+                    dayProgressEl.textContent = `Tagesfortschritt: ${dayPercent}%`;
+                }
+
+                const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                const formattedDate = now.toLocaleDateString('de-DE', dateOptions);
+                if (dateEl.textContent !== formattedDate) {
+                    dateEl.textContent = formattedDate;
+                    weekEl.textContent = `KW ${padZero(getISOWeek(now))}`;
+                }
+
+                requestAnimationFrame(updateClock);
+            }
+
+            // 1. Interaktiver 3D-Tilt & Maus-Spotlight Effekt
+            document.addEventListener('mousemove', (e) => {
+                const rgba = themes[currentAccent].rgba;
+                spotlight.style.background = `radial-gradient(650px circle at ${e.clientX}px ${e.clientY}px, ${rgba}, transparent 45%)`;
+
+                if (window.innerWidth > 640) {
+                    const rect = clockCard.getBoundingClientRect();
+                    const cardCenterX = rect.left + rect.width / 2;
+                    const cardCenterY = rect.top + rect.height / 2;
+                    const rotateX = ((e.clientY - cardCenterY) / (window.innerHeight / 2)) * -5;
+                    const rotateY = ((e.clientX - cardCenterX) / (window.innerWidth / 2)) * 5;
+                    clockCard.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+                }
+            });
+
+            document.addEventListener('mouseleave', () => {
+                clockCard.style.transform = 'rotateX(0deg) rotateY(0deg)';
+            });
+
+            // 2. Liquid-Glass Wasserwellen-Effekt & Kopieren bei Klick auf die Uhr
+            clockCard.addEventListener('click', (e) => {
+                // Wasserwelle erzeugen
+                const rect = clockCard.getBoundingClientRect();
+                const ripple = document.createElement('span');
+                const size = Math.max(rect.width, rect.height) * 0.4;
+                ripple.style.width = ripple.style.height = `${size}px`;
+                ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
+                ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
+                ripple.className = 'glass-ripple';
+                clockCard.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 800);
+
+                // Uhrzeit kopieren
+                const timeString = `${hoursEl.textContent}:${minutesEl.textContent}:${secondsEl.textContent}${!is24Hour ? ' ' + ampmBadge.textContent : ''}`;
+                const tempInput = document.createElement('input');
+                tempInput.value = timeString;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+
+                copyText.textContent = `Kopiert: ${timeString} ✓`;
+                copyText.classList.add('text-emerald-600', 'dark:text-emerald-400');
+                setTimeout(() => {
+                    copyText.textContent = 'Klicken zum Kopieren';
+                    copyText.classList.remove('text-emerald-600', 'dark:text-emerald-400');
+                }, 2000);
+            });
+
+            // 3. Akzentfarben-Buttons
+            accentBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selected = btn.getAttribute('data-theme');
+                    accentBtns.forEach(b => {
+                        b.classList.remove('ring-2', 'ring-offset-2', 'ring-offset-zinc-50', 'dark:ring-offset-zinc-950', 'ring-indigo-500', 'ring-emerald-500', 'ring-rose-500', 'ring-amber-500');
+                        b.classList.add('opacity-60');
+                    });
+                    btn.classList.remove('opacity-60');
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-offset-zinc-50', 'dark:ring-offset-zinc-950', `ring-${selected}-500`);
+                    applyAccentTheme(selected);
+                });
+            });
+
+            // 4. 12h / 24h & Theme-Umschalter
+            formatToggleBtn.addEventListener('click', () => {
+                is24Hour = !is24Hour;
+                formatToggleBtn.textContent = is24Hour ? '24H' : '12H';
+            });
+            themeToggleBtn.addEventListener('click', () => {
+                htmlEl.classList.toggle('dark');
+            });
+
+            // ==========================================
+            // MINI-SPIELE LOGIK
+            // ==========================================
+            const gameTabs = document.querySelectorAll('.game-tab');
+            const gamePanel = document.getElementById('game-panel');
+            const gameViews = document.querySelectorAll('.game-view');
+
+            gameTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const selectedGame = tab.getAttribute('data-game');
+                    
+                    // Tab-Styling aktualisieren
+                    gameTabs.forEach(t => {
+                        t.classList.remove('bg-white/70', 'dark:bg-white/15', 'text-zinc-900', 'dark:text-white', 'shadow-sm');
+                        t.classList.add('text-zinc-600', 'dark:text-zinc-300');
+                    });
+                    tab.classList.add('bg-white/70', 'dark:bg-white/15', 'text-zinc-900', 'dark:text-white', 'shadow-sm');
+                    tab.classList.remove('text-zinc-600', 'dark:text-zinc-300');
+
+                    if (selectedGame === 'none') {
+                        gamePanel.classList.add('hidden');
+                    } else {
+                        gamePanel.classList.remove('hidden');
+                        gameViews.forEach(v => v.classList.add('hidden'));
+                        const activeView = document.getElementById(`game-${selectedGame}`);
+                        activeView.classList.remove('hidden');
+                        activeView.classList.add('flex');
+                    }
+                });
+            });
+
+            // Spiel 1: Sekunden-Sniper
+            const sniperBtn = document.getElementById('sniper-btn');
+            const sniperResult = document.getElementById('sniper-result');
+            const sniperBest = document.getElementById('sniper-best');
+            let bestSniperDiff = Infinity;
+
+            sniperBtn.addEventListener('click', () => {
+                const ms = new Date().getMilliseconds();
+                // Abstand zur nächsten vollen Sekunde (entweder knapp danach oder knapp davor)
+                const diff = ms > 500 ? 1000 - ms : ms;
+                const label = diff === 0 ? 'PERFEKT! 0 ms 🔥' : `${diff} ms daneben`;
+                
+                sniperResult.textContent = `Ergebnis: ${label}`;
+                if (diff < bestSniperDiff) {
+                    bestSniperDiff = diff;
+                    sniperBest.textContent = `Rekord: ${bestSniperDiff} ms 🏆`;
+                }
+            });
+
+            // Spiel 2: 5-Sekunden-Gefühl
+            const blindBtn = document.getElementById('blind-btn');
+            const blindStatus = document.getElementById('blind-status');
+            let blindStartTime = null;
+
+            blindBtn.addEventListener('click', () => {
+                if (!blindStartTime) {
+                    blindStartTime = performance.now();
+                    blindBtn.textContent = 'JETZT STOPPEN!';
+                    blindBtn.classList.replace('bg-emerald-500', 'bg-rose-500');
+                    blindBtn.classList.replace('hover:bg-emerald-600', 'hover:bg-rose-600');
+                    blindStatus.textContent = 'Läuft... Zähle im Kopf bis 5!';
+                } else {
+                    const elapsed = (performance.now() - blindStartTime) / 1000;
+                    const diff = Math.abs(5.0 - elapsed);
+                    blindStartTime = null;
+
+                    blindBtn.textContent = 'Nochmal spielen';
+                    blindBtn.classList.replace('bg-rose-500', 'bg-emerald-500');
+                    blindBtn.classList.replace('hover:bg-rose-600', 'hover:bg-emerald-600');
+
+                    let rating = diff < 0.05 ? 'Unmenschlich! 🤯' : diff < 0.25 ? 'Stark! 🔥' : 'Knapp vorbei!';
+                    blindStatus.textContent = `${elapsed.toFixed(2)}s (${rating})`;
+                }
+            });
+
+            // Spiel 3: Liquid-Reflex
+            const reflexPad = document.getElementById('reflex-pad');
+            let reflexState = 'idle'; // idle, waiting, ready
+            let reflexTimeout = null;
+            let reflexReadyTime = 0;
+
+            reflexPad.addEventListener('click', () => {
+                if (reflexState === 'idle') {
+                    reflexState = 'waiting';
+                    reflexPad.textContent = 'Warte auf Grün...';
+                    reflexPad.className = 'w-full max-w-md py-4 rounded-2xl font-semibold text-sm bg-rose-500/80 text-white transition-colors select-none';
+                    
+                    const randomDelay = 1500 + Math.random() * 2500;
+                    reflexTimeout = setTimeout(() => {
+                        reflexState = 'ready';
+                        reflexReadyTime = performance.now();
+                        reflexPad.textContent = 'JETZT KLICKEN!';
+                        reflexPad.className = 'w-full max-w-md py-4 rounded-2xl font-bold text-sm bg-emerald-500 text-white shadow-lg shadow-emerald-500/40 transition-colors select-none';
+                    }, randomDelay);
+
+                } else if (reflexState === 'waiting') {
+                    clearTimeout(reflexTimeout);
+                    reflexState = 'idle';
+                    reflexPad.textContent = 'Zu früh geklickt! Nochmal versuchen.';
+                    reflexPad.className = 'w-full max-w-md py-4 rounded-2xl font-semibold text-sm bg-amber-500/80 text-white transition-colors select-none';
+
+                } else if (reflexState === 'ready') {
+                    const reactionMs = Math.round(performance.now() - reflexReadyTime);
+                    reflexState = 'idle';
+                    reflexPad.textContent = `Reaktionszeit: ${reactionMs} ms ⚡ (Klicken für Neustart)`;
+                    reflexPad.className = 'w-full max-w-md py-4 rounded-2xl font-semibold text-sm bg-white/60 dark:bg-white/15 border border-white/40 text-zinc-900 dark:text-white transition-colors select-none';
+                }
+            });
+
+            // Starten
+            requestAnimationFrame(updateClock);
+        });
+    </script>
+</body>
+</html>
